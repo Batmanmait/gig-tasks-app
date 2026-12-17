@@ -1,0 +1,25 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isOwner(userId) {
+      return request.auth != null && request.auth.uid == userId;
+    }
+
+    function isValidTask() {
+      let d = request.resource.data;
+      return d.title is string && d.title.size() > 0 && d.title.size() <= 80
+          && (!('description' in d) || (d.description is string && d.description.size() <= 500))
+          && d.priority in ['low', 'medium', 'high']
+          && d.isCompleted is bool
+          && d.dueDate is timestamp;
+    }
+
+    // Each user can only read and write their own tasks.
+    match /users/{userId}/tasks/{taskId} {
+      allow read, delete: if isOwner(userId);
+      allow create, update: if isOwner(userId) && isValidTask();
+    }
+  }
+}
